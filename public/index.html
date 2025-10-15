@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>🎤 Gemini STT → TTS Chat</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 2rem; }
+    button { font-size: 1rem; padding: 0.5rem 1rem; margin-right: 0.5rem; }
+    #output { white-space: pre-wrap; border: 1px solid #ccc; padding: 1rem; margin-top: 1rem; min-height: 100px; width: 80%; }
+  </style>
+</head>
+<body>
+  <h2>🎙️ Gemini STT → TTS Chat</h2>
+
+  <button id="startBtn">🎤 Start Speaking</button>
+  <button id="stopBtn">🛑 Stop</button>
+  <p><strong>Your Speech:</strong> <span id="userText"></span></p>
+  <div id="output"></div>
+
+  <script>
+    console.log("🚀 App started");
+
+    const startBtn = document.getElementById("startBtn");
+    const stopBtn = document.getElementById("stopBtn");
+    const userText = document.getElementById("userText");
+    const output = document.getElementById("output");
+
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const recognition = new SpeechRecognition();
+    recognition.lang = "en-US";
+    recognition.interimResults = false;
+
+    // preload voices
+    window.speechSynthesis.getVoices();
+
+    startBtn.onclick = () => {
+      console.log("🎤 Starting speech recognition...");
+      recognition.start();
+      output.textContent = "🎧 Listening...";
+    };
+
+    stopBtn.onclick = () => {
+      console.log("🛑 Stopping recognition manually");
+      recognition.stop();
+    };
+
+    recognition.onresult = async (event) => {
+      const transcript = event.results[0][0].transcript;
+      console.log("🗣️ You said:", transcript);
+      userText.textContent = transcript;
+      output.textContent = "💭 Gemini is thinking...";
+      await callGeminiAPI(transcript);
+    };
+
+    recognition.onerror = (event) => {
+      console.error("❌ Speech recognition error:", event.error);
+      output.textContent = "Error: " + event.error;
+    };
+
+    async function callGeminiAPI(prompt) {
+      console.log("📡 Sending prompt:", prompt);
+      try {
+        const response = await fetch("http://localhost:5000/api/gemini-stream", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ prompt })
+        });
+
+        if (!response.ok) throw new Error("Network response was not ok");
+
+        const data = await response.json();
+        console.log("✅ Full response received:", data);
+
+        if (!data.text) {
+          output.textContent = "⚠️ No valid response from Gemini";
+          return;
+        }
+
+        // Display text
+        output.textContent = data.text;
+
+        // Speak text
+        const utter = new SpeechSynthesisUtterance(data.text);
+        utter.lang = "en-US";
+        window.speechSynthesis.speak(utter);
+
+      } catch (err) {
+        console.error("❌ Gemini API call failed:", err);
+        output.textContent = "⚠️ Gemini API call failed.";
+      }
+    }
+  </script>
+</body>
+</html>
